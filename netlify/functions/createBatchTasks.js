@@ -167,7 +167,9 @@ exports.handler = async (event, context) => {
   const apiKey = process.env.OPENROUTER_API_KEY;
   const out = JSON.parse(event.body);
   console.log("Received array of spreadsheet row objects:");
+  console.log(out);
   const objArr = out.myrows;
+  console.log("objArr : " + objArr);
 
   let requests = [];
   let myObjs = [];
@@ -262,6 +264,7 @@ exports.handler = async (event, context) => {
   batch.sheetName = objArr[0].CNTYNAME;
   batch.sheetUpdated = false;
   batch.type = type;
+  batch.resultColumn = resultColumn;
   await upsertToBucket(collection, [batch]);
 
   console.log("here is the returned array");

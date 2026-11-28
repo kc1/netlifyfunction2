@@ -172,19 +172,48 @@ exports.handler = async (event, context) => {
   let requests = [];
   let myObjs = [];
   let promiseIndices = [];
-  // ID	ContourURL	WaterURL	ContourResponse	WaterResponse	RoadResponse	POINTS	calculatedPerimeterFeet	 calcFrontage	Frontage
+  // ID	RoadURL	RoadAvailable	NealNotes	BuildingURL	StructuresPresent	NealNotes2	WaterURL	Buildable	LAT	LON	PARNO	ALTPARNO	PPIN	OWNNAME	MAILADD1	MCITY1	MSTATE1	MZIP1	MAILADD2	MCITY2	MSTATE2	MZIP2	SITEADD	SCITY	SSTATE	SZIP	SUBNAME	SUBDIVNO	TAXACRES	GISACRES	DEEDREF	DEEDDATE	PLATREF	PLATDATE	TAXMAP	SECTION	TWSP	RANGE	TAXSTATUS	STNAME	CNTYNAME	CNTYFIPS	STFIPS	STCNTYFIPS	LANDVAL	IMPVAL1	IMPVAL2	TOTVAL	CULT_AC1	CULT_AC2	UNCULT_AC1	UNCULT_AC2	TOTAL_AC	LATDEC	LONGDEC	ZONING	LEGLDESC	TAXYEAR	INSIDE_X	INSIDE_Y	SHAPE_Leng	SHAPE_Area		  for (let i = 0; i < objArr.length; i++) {
+  let resultColumn;;
   for (let i = 0; i < objArr.length; i++) {
     const obj = objArr[i];
-    if (obj.RoadURL && obj.RoadURL.includes("https")) {
+    let jsonRequest;
+    if (obj.RoadURL.includes("https") && obj.RoadAvailable == "") {
+      type = "Road";
+      resultColumn = "RoadAvailable";
       console.log("Road File: " + obj.RoadURL);
-      const jsonRequest = createRoadAvailabilityRequest(
+      jsonRequest = createRoadAvailabilityRequest(
         obj.CNTYNAME + "-" + obj.ID,
         obj.RoadURL,
         roadAvailabilityPrompt3,
       );
       requests.push(jsonRequest);
+    } else if (
+      obj.BuildingURL.includes("https") &&
+      obj.StructuresPresent == ""
+    ) {
+      type = "Building";
+      resultColumn = "StructuresPresent";
+      console.log("Building File: " + obj.BuildingURL);
+      jsonRequest = createRoadAvailabilityRequest(
+        obj.CNTYNAME + "-" + obj.ID,
+        obj.RoadURL,
+        (dummyPrompt =
+          "Please analyze the provided image for building structures and provide a detailed report."),
+      );
+
+    } else if (obj.WaterURL.includes("https") && obj.Buildable == "") {
+      type = "Water";
+      resultColumn = "Buildable";
+      console.log("Water File: " + obj.WaterURL);
+      jsonRequest = createRoadAvailabilityRequest(
+        obj.CNTYNAME + "-" + obj.ID,
+        obj.RoadURL,
+        (dummyPrompt =
+          "Please analyze the provided image for building structures and provide a detailed report."),
+      );
+
     } else {
-      console.log("No Road File for object with ID: " + obj.ID);
+      console.log("No File for object with ID: " + obj.ID);
       obj.RoadAvailable = "No Road File";
       myObjs.push(obj);
     }
@@ -231,6 +260,7 @@ exports.handler = async (event, context) => {
  */
   batch.sheetName = objArr[0].CNTYNAME;
   batch.sheetUpdated = false;
+  batch.type = type;
   await upsertToBucket(collection, [batch]);
 
   console.log("here is the returned array");

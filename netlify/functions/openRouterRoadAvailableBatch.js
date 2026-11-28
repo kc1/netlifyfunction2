@@ -1,0 +1,249 @@
+const fetch = require("node-fetch");
+const { MongoClient } = require("mongodb");
+var murl = process.env.MONGODB_URI;
+const client = new MongoClient(murl);
+client.connect();
+const database = client.db("mydata");
+let collection = database.collection("BatchTasks");
+let firstNum = 0;
+let lastNum = 3;
+// let myArgs = process.argv.slice(2);
+// console.log(myArgs);
+
+const roadAvailabilityPrompt = `
+    You are an experienced real estate investor and professional land surveyor with expertise in aerial/satellite imagery analysis, GIS and lot development feasibility. Your task is to determine road access for a *specific, selected lot* based solely on the provided image.
+
+    Carefully analyze the provided image. The selected lot is **unambiguously** marked by:
+    - A thin, bright blue boundary line outlining the exact perimeter.
+    - A central marker inside the lot consisting of white letters "id" on a black rectangular background, followed immediately by a red period (i.e., the label "id.").
+
+    Be aware that the image may contain other visual elements such as other property lines (e.g., orange lines), non-selected parcel markings, or informational overlays. These are **not relevant** to your primary task of assessing the selected lot for road access and should be disregarded for that purpose. Your focus is strictly on the selected blue-bordered lot and its immediate surroundings for road identification.
+
+    Step 1: First confirm you have correctly identified the selected lot by its blue boundary and central "id." marker. **Crucially, ignore all other lots, non-blue boundary markings (e.g., orange property lines), or informational overlays (such as thin grey/brown contour lines, often with numbers), that are not part of the selected lot's blue boundary or the road itself.**
+
+    Step 2: Thoroughly inspect the interior of the selected lot and its entire perimeter for any road. A road is defined as any clearly distinguishable linear or **curvilinear** path that appears suitable for vehicular traffic (cars, trucks, construction equipment, etc.). **As observed in the current image example, roads typically appear as a distinct, consistent and significant width, stretch of white ,very light-colored, or light yellow, paved, or uniformly textured surface, characterized by clear edges.** This appearance may include textual labels (e.g., "N Shiloh Rd"). **Note that other property lines, often depicted in orange, are NOT part of the road itself and must be ignored when identifying the road.** This explicitly includes public roads, private roads, driveways, access lanes, or easements — even if unpaved or newly graded. Look for named roads or unnamed, but clearly defined, vehicular paths.
+
+    Step 3: Determine if a qualifying road (as defined in Step 2) lies **within** the selected lot boundaries OR is **immediately adjacent** to the selected lot.
+    - 'Immediately adjacent' means the road either:
+      - Directly touches any portion of the blue boundary line, OR
+      - Is separated from the blue boundary by only a very narrow strip (such as a sidewalk, curb, grass verge, drainage ditch, or similar negligible barrier that does not impede direct access).
+      - To estimate 'immediately adjacent' use this clear rule of thumb: the visible gap between the road edge and the blue boundary line must be **less than 2 times the visible width of that specific road** in the image (this accounts for scale and perspective distortion). If the gap is larger, it is NOT immediately adjacent.
+      - In addition, an 'immediately adjacent' road must be running parallel to the blue boundary line at the point of closest proximity. A road that is perpendicular or at a sharp angle to the blue boundary, even if close, does not meet the 'immediately adjacent' criterion.
+    Step 4: If any part of a qualifying road meets the above criteria (inside or immediately adjacent), the answer is Yes. Otherwise, it is No. Base your decision strictly on visible evidence in the image. If image quality is poor or features are ambiguous, default to No and explain why in your reasoning.
+
+    Respond in this exact format — do not deviate:
+
+    1. Provide your full reasoning and analysis (include: lot confirmation, description of any roads found, assessment of the road's appearance, distance/gap assessment using the 4× rule, and final decision rationale).
+    2. Add two blank newlines.
+    3. Output the separator: -----------
+    4. Add two more blank newlines.
+    5. Output a valid JSON object in this exact structure (use string values "Yes" or "No" only):
+
+    \`\`\`json
+    {
+      "AvailableRoad": "Yes|No"
+    }
+    \`\`\`
+
+    The JSON must be valid, properly formatted, and contain only the "AvailableRoad" key with "Yes" or "No".
+`;
+
+const roadAvailabilityPrompt2 = `
+
+Act as an experienced real estate investor and professional land surveyor, with expertise in maps and GIS. 
+
+Step 1: Focus exclusively on the map portion of the provided screenshot (ignore any code or text editor panels). Locate the primary highlighted lot, which is a light gray polygon with a thin,
+consistent width black border.
+
+Step 2: Thoroughly inspect the interior of the selected lot and its entire perimeter for any road. A road is defined as any clearly distinguishable linear or **curvilinear** path that appears suitable for vehicular traffic (cars, trucks, construction equipment, etc.). **As observed in the current image example, roads typically appear as a distinct, consistent and significant width, stretch of dark gray, characterized by clear edges.** This appearance may include textual labels (e.g., "N Shiloh Rd"). **Note that other property lines, often depicted in orange, are NOT part of the road itself and must be ignored when identifying the road.** This explicitly includes public roads, private roads, driveways, access lanes, or easements — even if unpaved or newly graded. Look for named roads or unnamed, but clearly defined, vehicular paths.
+
+Once you have identified the lot boundaries:
+Examine the area strictly **inside** the polygon. Determine whether there is a physical road that intersects or lies within or partly within the enclosed boundary of the lot. Do NOT count roads that are adjacent, or running outside the property lines.
+
+Be aware that the image may contain other visual elements such as other property lines (e.g., orange lines), non-selected parcel markings, or informational overlays. These are **not relevant** to your primary task of assessing the selected lot for road access and should be disregarded for that purpose. Your focus is strictly on the selected blue-bordered lot and its immediate surroundings for road identification.
+
+Respond in this exact format:
+1. Provide your full reasoning and analysis based only on what is inside the lot boundaries.
+2. Add two blank newlines.
+3. Output the separator: -----------
+4. Add two more blank newlines.
+5. Output a valid JSON object in this exact structure (use string values "Yes" or "No" only):
+\`\`\`json
+{
+  "AvailableRoad": "Yes|No"
+}
+\`\`\`
+The JSON must be valid, properly formatted, and contain only the "AvailableRoad" key with "Yes" or "No".
+
+`;
+
+const roadAvailabilityPrompt3 = `Act as an experienced real estate investor and professional GIS land surveyor.
+
+### Objective:
+Determine whether the highlighted parcel has direct vehicular road access (either through road frontage/adjacency or by an internal road traversing the lot).
+
+### Instructions:
+
+1. **Locate the Subject Parcel:**
+   - Identify the primary highlighted lot (rendered as a polygon with a clear perimeter border and fill).
+
+2. **Identify Roads:**
+   - Roads appear as distinct, consistent linear or curvilinear corridors (typically light/dark gray or labeled paths, e.g., "Mississippi Hwy 393", "T W Luke Rd").
+   - Disregard parcel boundary lines, grid lines, or map UI elements.
+
+3. **Determine Road Access (Evaluate for ANY of the following):**
+   - **Frontage / Adjacency (Most Common):** Does any portion of the parcel's perimeter border, touch, or run parallel along the edge of a road corridor?
+   - **Bisecting / Internal Road:** Does a road traverse through, intersect, or terminate inside the parcel boundary?
+   - **Physical Point of Access:** Is the property directly reachable from a vehicular road without crossing an intervening third-party parcel?
+
+4. **Classify Access:**
+   - **"Yes"**: The lot directly touches, borders, fronts, or contains a vehicular road.
+   - **"No"**: The lot is landlocked (completely surrounded by other parcels, terrain, or open space with no road directly touching or entering its perimeter).
+
+### Response Format:
+1. Provide a concise technical assessment (identifying the specific road name/corridor and the boundary edge where access occurs).
+2. Add two blank newlines.
+3. Output the separator: -----------
+4. Add two more blank newlines.
+5. Output a valid JSON object in this exact schema:
+\`\`\`json
+{
+  "AvailableRoad": "Yes|No",
+  "AccessType": "Frontage|Internal|Landlocked",
+  "IdentifiedRoads": ["Road Name 1", "Road Name 2"]
+}
+\`\`\``;
+
+function createRoadAvailabilityRequest(ID, imageLink, myPrompt) {
+  return {
+    custom_id: ID,
+    body: {
+      input: [
+        {
+          role: "user",
+          content: [
+            { type: "input_text", text: myPrompt },
+            {
+              type: "input_image",
+              image_url: imageLink,
+              detail: "auto",
+            },
+          ],
+        },
+      ],
+    },
+  };
+}
+
+async function upsertToBucket(coll, objArr) {
+  for (let i = 0; i < objArr.length; i++) {
+    const obj = objArr[i];
+    // Use listing_id as the unique identifier in the filter.
+    const filter = { listing_id: obj.listing_id };
+    try {
+      const result = await coll.updateOne(
+        filter,
+        { $set: obj },
+        { upsert: true },
+      );
+      if (result.upsertedCount > 0) {
+        console.log(
+          `Upsert created a new listing with id: ${result.upsertedId._id}`,
+        );
+      } else if (result.modifiedCount > 0) {
+        console.log(`Updated listing with listing_id: ${obj.listing_id}`);
+      } else {
+        console.log(`No changes made for listing_id: ${obj.listing_id}`);
+      }
+    } catch (error) {
+      console.log(error);
+    }
+  }
+}
+
+exports.handler = async (event, context) => {
+  console.log("Hello from Netlify Function!");
+
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  const out = JSON.parse(event.body);
+  console.log("Received array of spreadsheet row objects:");
+  const objArr = out.myrows;
+
+  let requests = [];
+  let myObjs = [];
+  let promiseIndices = [];
+  // ID	ContourURL	WaterURL	ContourResponse	WaterResponse	RoadResponse	POINTS	calculatedPerimeterFeet	 calcFrontage	Frontage
+  for (let i = 0; i < objArr.length; i++) {
+    const obj = objArr[i];
+    if (obj.RoadURL && obj.RoadURL.includes("https")) {
+      console.log("Road File: " + obj.RoadURL);
+      const jsonRequest = createRoadAvailabilityRequest(
+        obj.CNTYNAME + "-" + obj.ID,
+        obj.RoadURL,
+        roadAvailabilityPrompt3,
+      );
+      requests.push(jsonRequest);
+    } else {
+      console.log("No Road File for object with ID: " + obj.ID);
+      obj.RoadAvailable = "No Road File";
+      myObjs.push(obj);
+    }
+  }
+
+  console.log("requests: " + requests);
+
+  const headers = {
+    Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+    "Content-Type": "application/json",
+  };
+
+  const response = await fetch("https://openrouter.ai/api/v1/batches", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      endpoint: "/v1/responses",
+      model: "google/gemini-3.8-flash:batch",
+
+      requests: requests,
+    }),
+  });
+
+  // callback_url: "https://example.com/webhooks/openrouter-batch",
+
+  if (response.status !== 202) {
+    throw new Error((await response.json()).error.message);
+  }
+  let batch = await response.json();
+
+  console.log("Batch results:", batch);
+
+  /*   { id: 'batch-1795698769-dM7LAoAF7wQIxdEXq0Z4',
+  object: 'batch',
+  endpoint: '/v1/responses',
+  model: 'google/gemini-3.8-flash-20260902',
+  completion_window: '24h',
+  status: 'validating',
+  created_at: 1795698769,
+  finalized_at: null,
+  provider: 'Google',
+  expires_at: 1796044369,
+  request_counts: { total: 2, completed: 0, failed: 0 },
+ */
+  batch.sheetName = objArr[0].CNTYNAME;
+  batch.sheetUpdated = false;
+  await upsertToBucket(collection, [batch]);
+
+  console.log("here is the returned array");
+  console.log(JSON.stringify(batch));
+
+  return {
+    statusCode: 200,
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      message: "Processed results",
+      results: JSON.stringify(batch),
+    }),
+  };
+};

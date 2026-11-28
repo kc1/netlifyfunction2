@@ -41,6 +41,6 @@
   },
   "devDependencies": {
     "@sparticuz/chromium": "^109.0.1",
-    "netlify-cli": "^19.0.2"
+    "netlify-cli": "^27.20.1"
   }
 }

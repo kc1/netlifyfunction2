@@ -38,7 +38,6 @@ function promptFromRow(rowObj) {
   return p.trim();
 }
 
-
 async function openRouterApiRequest(imageLink, myPrompt, modelName) {
   const apiKey = process.env.OPENROUTER_API_KEY;
   // console.log("API Key:", apiKey);
@@ -110,7 +109,12 @@ function dropboxDirectImageUrl(raw) {
   return url;
 }
 
-async function createBatchRequestItem(customId, imageLink, myPrompt, modelName = "google/gemini-3.7-flash:batch") {
+async function createBatchRequestItem(
+  customId,
+  imageLink,
+  myPrompt,
+  modelName = "google/gemini-3.7-flash:batch",
+) {
   const cid =
     customId == null || customId === "" ? `id-${Date.now()}` : String(customId);
   const output = {
@@ -140,12 +144,55 @@ async function createBatchRequestItem(customId, imageLink, myPrompt, modelName =
   return output;
 }
 
-async function submitBatchJob(requestArray,modelName = "google/gemini-3.7-flash:batch") {
+async function createBatchRequest(
+  requestArray,
+  modelName = "google/gemini-3.7-flash:batch",
+) {
+  return {
+    custom_id: "photo-1",
+    body: {
+      input: [
+        {
+          role: "user",
+          content: [
+            { type: "input_text", text: "Describe this product photo." },
+            {
+              type: "input_image",
+              image_url: "https://example.com/shoe.jpg",
+              detail: "auto",
+            },
+          ],
+        },
+      ],
+    },
+  };
+}
+
+async function submitBatchJob(
+  requestArray,
+  modelName = "google/gemini-3.7-flash:batch",
+) {
   const payload = {
-    endpoint: "/v1/chat/completions",
+    endpoint: "/v1/responses",
     model: modelName,
     requests: requestArray,
+    callback_url: "https://example.com/webhooks/openrouter-batch",
+    requests: [
+      {
+        custom_id: "review-1",
+        body: {
+          input: "Classify: The fit is perfect.",
+        },
+      },
+      {
+        custom_id: "review-2",
+        body: {
+          input: "Classify: It arrived broken.",
+        },
+      },
+    ],
   };
+
   return payload;
 }
 
@@ -190,7 +237,7 @@ exports.handler = async (event, context) => {
       await createBatchRequestItem(customId, screenshotFile, prompt, modelName),
     );
   }
-  
+
   console.log("Requests:", JSON.stringify(requests, null, 2));
   const payload = await submitBatchJob(requests, modelName);
   console.log("Payload:", JSON.stringify(payload));

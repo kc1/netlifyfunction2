@@ -3,6 +3,30 @@ const fetch = require("node-fetch");
 // model: "google/gemini-2.5-flash-preview-09-2025",
 // "model": "google/gemini-3-flash-preview",
 
+async function createBatchRequest(
+  requestArray,
+  modelName = "google/gemini-3.7-flash:batch",
+) {
+  return {
+    custom_id: "photo-1",
+    body: {
+      input: [
+        {
+          role: "user",
+          content: [
+            { type: "input_text", text: "Describe this product photo." },
+            {
+              type: "input_image",
+              image_url: "https://example.com/shoe.jpg",
+              detail: "auto",
+            },
+          ],
+        },
+      ],
+    },
+  };
+}
+
 async function openRouterApiRequest(imageLink, myPrompt) {
   const apiKey = process.env.OPENROUTER_API_KEY;
   // console.log("API Key:", apiKey);

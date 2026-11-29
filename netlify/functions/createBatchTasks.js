@@ -169,6 +169,10 @@ exports.handler = async (event, context) => {
   console.log("Received array of spreadsheet row objects:");
   console.log(out);
   const objArr = out.data;
+  const coll = out.collection;
+  const taskType = out.taskType;
+  const spreadsheetName = out.spreadsheetName;
+  const sheetName = out.sheetName;
   console.log("objArr : " + objArr);
 
   let requests = [];
@@ -261,8 +265,13 @@ exports.handler = async (event, context) => {
   expires_at: 1796044369,
   request_counts: { total: 2, completed: 0, failed: 0 },
  */
-  batch.sheetName = objArr[0].CNTYNAME;
+
+  // batch.sheetName = objArr[0].CNTYNAME;
   batch.sheetUpdated = false;
+  batch.spreadsheetName = spreadsheetName;
+  batch.sheetName = sheetName;
+  batch.collection = coll;
+  batch.taskType = taskType;
   batch.type = type;
   batch.resultColumn = resultColumn;
   await upsertToBucket(collection, [batch]);

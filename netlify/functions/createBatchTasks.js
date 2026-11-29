@@ -168,7 +168,7 @@ exports.handler = async (event, context) => {
   const out = JSON.parse(event.body);
   console.log("Received array of spreadsheet row objects:");
   console.log(out);
-  const objArr = out.data.data;
+  const objArr = out.data;
   console.log("objArr : " + objArr);
 
   let requests = [];

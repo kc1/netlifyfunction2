@@ -222,16 +222,14 @@ exports.handler = async (event, context) => {
   const out = JSON.parse(event.body);
   console.log("Received array of spreadsheet row objects:");
   console.log(out);
-  const objArr = out.data;
+  const myRows = out.data;
   const coll = out.collection;
   const taskType = out.taskType;
   const spreadsheetName = out.spreadsheetName;
   const sheetName = out.sheetName;
-  console.log("objArr : " + objArr);
+  console.log("myRows : " + myRows);
 
   let requests = [];
-  let myRows = [];
-  let promiseIndices = [];
   // ID	RoadURL	RoadAvailable	NealNotes	BuildingURL	StructuresPresent	NealNotes2	WaterURL	Buildable	LAT	LON	PARNO	ALTPARNO	PPIN	OWNNAME	MAILADD1	MCITY1	MSTATE1	MZIP1	MAILADD2	MCITY2	MSTATE2	MZIP2	SITEADD	SCITY	SSTATE	SZIP	SUBNAME	SUBDIVNO	TAXACRES	GISACRES	DEEDREF	DEEDDATE	PLATREF	PLATDATE	TAXMAP	SECTION	TWSP	RANGE	TAXSTATUS	STNAME	CNTYNAME	CNTYFIPS	STFIPS	STCNTYFIPS	LANDVAL	IMPVAL1	IMPVAL2	TOTVAL	CULT_AC1	CULT_AC2	UNCULT_AC1	UNCULT_AC2	TOTAL_AC	LATDEC	LONGDEC	ZONING	LEGLDESC	TAXYEAR	INSIDE_X	INSIDE_Y	SHAPE_Leng	SHAPE_Area		  for (let i = 0; i < objArr.length; i++) {
   let type;
   let resultColumn;

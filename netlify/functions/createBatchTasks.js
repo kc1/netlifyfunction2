@@ -10,6 +10,59 @@ let lastNum = 3;
 // let myArgs = process.argv.slice(2);
 // console.log(myArgs);
 
+// work
+const buildingPrompt = `Act as an expert land surveyor and GIS analyst specializing in parcel structure assessment and city/town planning.
+
+      Your task: Determine whether any houses, buildings, or structures are present entirely inside the highlighted lot polygon on the provided map screenshot.
+
+      Step 1: Identify the exact highlighted lot.
+      Find the primary highlighted lot. It is defined by a distinct, solid dark outline enclosing a shaded polygon. Crucially, the inside of the lot is much darker than the outside surrounding areas. Pay strict attention to its precise, irregular shape. Only this darker, filled area inside the exact outline represents the lot.
+
+      Step 2: Identify all structures visible on the map.
+      Structures on these maps represent constructed, architectural volumes (houses, sheds, commercial buildings). 
+      They appear as:
+      - Distinct building footprint polygons with rigid, man-made geometry (often rectangular, L-shaped, or closely clustered small shapes).
+      - Filled features with a solid fill color distinct from the background terrain.
+
+      Do NOT count the following as structures:
+      - The border or outline of the highlighted parcel itself.
+      - Topographic lines, roads, linear features, text labels, or map UI/watermarks.
+
+      Step 3: Determine whether structures are ENTIRELY INSIDE the shaded lot.
+      Check whether any confirmed building footprint is explicitly and completely located within the darker shaded/filled area of the highlighted polygon.
+      - CRITICAL RULE: DO NOT use a "bounding box" or generalized encompassing rectangle to evaluate the lot. You must strictly follow the irregular, jagged trace of the polygon's solid outline, relying on the contrast between the dark interior and light exterior.
+      - FULL ENCLOSURE REQUIRED: The structure must be 100% inside the parcel. If a structure only partially overlaps the boundary line, sits half-in/half-out, or merely touches the edge, it does NOT count.
+      - If a structure is located inside a lighter, unshaded "notch", "cut-out", or "bay" of the polygon's shape, it is OUTSIDE the lot.
+      - Even if a structure is laterally surrounded by the parcel's outer extremities, if it sits on the lighter background rather than the darker shaded territory of the polygon, it does NOT count.
+
+      Step 4: Output format.
+      Return ONLY a raw valid JSON object.
+      Do not include markdown, code fences, comments, or any text outside the JSON.
+
+      Use exactly this schema and value types:
+
+      {
+        "lot_found": "YES",
+        "StructuresPresent": "YES",
+        "structures": [],
+        "notes": "Short plain-English sentence describing the finding."
+      }
+
+      Rules for the JSON:
+      - "lot_found" must be "YES" if the darker, highlighted parcel is identified, otherwise "NO".
+      - "StructuresPresent" must be "YES" if any valid structure is entirely contained within the darker shaded polygon area, otherwise "NO" (e.g., if structures only exist in the lighter outside areas, are only partially overlapping the line, or are in unshaded cut-outs, return "NO").
+      - "structures" must always be an array.
+      - If no structures are completely inside the shaded lot, use an empty array: [].
+      - If structures are present, keep each structure description short and standard.
+      - "notes" must be a short, plain-English sentence describing the finding.
+      - If the lot cannot be identified, return:
+      {
+        "lot_found": "NO",
+        "StructuresPresent": "NO",
+        "structures": [],
+        "notes": "Highlighted parcel could not be identified."
+      }`;
+
 const roadAvailabilityPrompt = `
     You are an experienced real estate investor and professional land surveyor with expertise in aerial/satellite imagery analysis, GIS and lot development feasibility. Your task is to determine road access for a *specific, selected lot* based solely on the provided image.
 
@@ -177,53 +230,51 @@ exports.handler = async (event, context) => {
   console.log("objArr : " + objArr);
 
   let requests = [];
-  let myObjs = [];
+  let myRows = [];
   let promiseIndices = [];
   // ID	RoadURL	RoadAvailable	NealNotes	BuildingURL	StructuresPresent	NealNotes2	WaterURL	Buildable	LAT	LON	PARNO	ALTPARNO	PPIN	OWNNAME	MAILADD1	MCITY1	MSTATE1	MZIP1	MAILADD2	MCITY2	MSTATE2	MZIP2	SITEADD	SCITY	SSTATE	SZIP	SUBNAME	SUBDIVNO	TAXACRES	GISACRES	DEEDREF	DEEDDATE	PLATREF	PLATDATE	TAXMAP	SECTION	TWSP	RANGE	TAXSTATUS	STNAME	CNTYNAME	CNTYFIPS	STFIPS	STCNTYFIPS	LANDVAL	IMPVAL1	IMPVAL2	TOTVAL	CULT_AC1	CULT_AC2	UNCULT_AC1	UNCULT_AC2	TOTAL_AC	LATDEC	LONGDEC	ZONING	LEGLDESC	TAXYEAR	INSIDE_X	INSIDE_Y	SHAPE_Leng	SHAPE_Area		  for (let i = 0; i < objArr.length; i++) {
   let type;
-  let resultColumn;;
-  for (let i = 0; i < objArr.length; i++) {
-    const obj = objArr[i];
+  let resultColumn;
+  for (let i = 0; i < myRows.length; i++) {
+    const row = myRows[i];
     let jsonRequest;
-    if (obj.RoadURL.includes("https") && obj.RoadAvailable == "") {
+    if (row.RoadURL.includes("https") && row.RoadAvailable == "") {
       type = "Road";
       resultColumn = "RoadAvailable";
-      console.log("Road File: " + obj.RoadURL);
+      console.log("Road File: " + row.RoadURL);
       jsonRequest = createRoadAvailabilityRequest(
-        obj.CNTYNAME + "-" + obj.ID,
-        obj.RoadURL,
+        row.CNTYNAME + "-" + row.ID,
+        row.RoadURL,
         roadAvailabilityPrompt3,
       );
       requests.push(jsonRequest);
     } else if (
-      obj.BuildingURL.includes("https") &&
-      obj.StructuresPresent == ""
+      row.BuildingURL.includes("https") &&
+      row.StructuresPresent == ""
     ) {
       type = "Building";
       resultColumn = "StructuresPresent";
-      console.log("Building File: " + obj.BuildingURL);
+      console.log("Building File: " + row.BuildingURL);
       jsonRequest = createRoadAvailabilityRequest(
-        obj.CNTYNAME + "-" + obj.ID,
-        obj.RoadURL,
-        (dummyPrompt =
-          "Please analyze the provided image for building structures and provide a detailed report."),
+        row.CNTYNAME + "-" + row.ID,
+        row.RoadURL,
+        buildingPrompt,
       );
-
-    } else if (obj.WaterURL.includes("https") && obj.Buildable == "") {
+      requests.push(jsonRequest);
+    } else if (row.WaterURL.includes("https") && row.Buildable == "") {
       type = "Water";
       resultColumn = "Buildable";
-      console.log("Water File: " + obj.WaterURL);
+      console.log("Water File: " + row.WaterURL);
       jsonRequest = createRoadAvailabilityRequest(
-        obj.CNTYNAME + "-" + obj.ID,
-        obj.RoadURL,
+        row.CNTYNAME + "-" + row.ID,
+        row.RoadURL,
         (dummyPrompt =
           "Please analyze the provided image for building structures and provide a detailed report."),
       );
-
     } else {
-      console.log("No File for object with ID: " + obj.ID);
-      obj.RoadAvailable = "No Road File";
-      myObjs.push(obj);
+      console.log("No File for object with ID: " + row.ID);
+      row.RoadAvailable = "No Road File";
+      myRows.push(row);
     }
   }
 

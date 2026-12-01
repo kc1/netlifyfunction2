@@ -168,7 +168,7 @@ the output at less than 500 tokens.
 }
 \`\`\``;
 
-function createRoadAvailabilityRequest(ID, imageLink, myPrompt) {
+function createIndividualRequestForBatching(ID, imageLink, myPrompt) {
   return {
     custom_id: ID,
     body: {
@@ -242,7 +242,7 @@ exports.handler = async (event, context) => {
       type = "Road";
       resultColumn = "RoadAvailable";
       console.log("Road File: " + row.RoadURL);
-      jsonRequest = createRoadAvailabilityRequest(
+      jsonRequest = createIndividualRequestForBatching(
         row.CNTYNAME + "-" + row.ID,
         row.RoadURL,
         roadAvailabilityPrompt3,
@@ -255,9 +255,9 @@ exports.handler = async (event, context) => {
       type = "Building";
       resultColumn = "StructuresPresent";
       console.log("Building File: " + row.BuildingURL);
-      jsonRequest = createRoadAvailabilityRequest(
+      jsonRequest = createIndividualRequestForBatching(
         row.CNTYNAME + "-" + row.ID,
-        row.RoadURL,
+        row.BuildingURL,
         buildingPrompt,
       );
       requests.push(jsonRequest);
@@ -265,12 +265,13 @@ exports.handler = async (event, context) => {
       type = "Water";
       resultColumn = "Buildable";
       console.log("Water File: " + row.WaterURL);
-      jsonRequest = createRoadAvailabilityRequest(
+      jsonRequest = createIndividualRequestForBatching(
         row.CNTYNAME + "-" + row.ID,
-        row.RoadURL,
+        row.WaterURL,
         (dummyPrompt =
           "Please analyze the provided image for building structures and provide a detailed report."),
       );
+      requests.push(jsonRequest);
     } else {
       console.log("No File for object with ID: " + row.ID);
       row.RoadAvailable = "No Road File";
@@ -299,6 +300,7 @@ exports.handler = async (event, context) => {
   // callback_url: "https://example.com/webhooks/openrouter-batch",
 
   if (response.status !== 202) {
+    console.log("Error creating batch:", response.status, response.statusText);
     throw new Error((await response.json()).error.message);
   }
   let batch = await response.json();

@@ -101,7 +101,8 @@ Determine whether the highlighted parcel has direct vehicular road access (eithe
    - **"No"**: The lot is landlocked (completely surrounded by other parcels, terrain, or open space with no road directly touching or entering its perimeter).
 
 ### Response Format:
-1. Provide a concise technical assessment (identifying the specific road name/corridor and the boundary edge where access occurs).
+1. Provide a concise technical assessment (identifying the specific road name/corridor and the boundary edge where access occurs).Please keep
+the output at less than 500 tokens.
 2. Add two blank newlines.
 3. Output the separator: -----------
 4. Add two more blank newlines.

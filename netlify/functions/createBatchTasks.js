@@ -12,7 +12,7 @@ let lastNum = 3;
 
 // work
 
-  const waterPrompt = `    Act as an expert land surveyor and GIS analyst specializing in parcel and flood zone/ground water assessment.
+const waterPrompt = `    Act as an expert land surveyor and GIS analyst specializing in parcel and flood zone/ground water assessment.
     Your task: Evaluate the highlighted parcel for buildability based on its ground water, wetland, and flood zone profile. Focus on the light blue, cyan, and patterned shaded areas (which indicate FEMA floodplains, wetlands, and surface water).
     All properties in this evaluation have been prescreened and confirmed to have road access. Therefore, do not evaluate whether road access exists — assume it does along the named roads bordering or crossing the parcel boundaries.
     Decision Rule:
@@ -54,12 +54,15 @@ const buildingPrompt = `Act as an expert land surveyor and GIS analyst specializ
       - The border or outline of the highlighted parcel itself.
       - Topographic lines, roads, linear features, text labels, or map UI/watermarks.
 
-      Step 3: Determine whether structures are ENTIRELY INSIDE the shaded lot.
-      Check whether any confirmed building footprint is explicitly and completely located within the darker shaded/filled area of the highlighted polygon.
-      - CRITICAL RULE: DO NOT use a "bounding box" or generalized encompassing rectangle to evaluate the lot. You must strictly follow the irregular, jagged trace of the polygon's solid outline, relying on the contrast between the dark interior and light exterior.
-      - FULL ENCLOSURE REQUIRED: The structure must be 100% inside the parcel. If a structure only partially overlaps the boundary line, sits half-in/half-out, or merely touches the edge, it does NOT count.
-      - If a structure is located inside a lighter, unshaded "notch", "cut-out", or "bay" of the polygon's shape, it is OUTSIDE the lot.
-      - Even if a structure is laterally surrounded by the parcel's outer extremities, if it sits on the lighter background rather than the darker shaded territory of the polygon, it does NOT count.
+      **Rewritten version:**
+
+      Step 3: Determine whether structures are INSIDE the shaded lot.  
+        Check whether any confirmed building footprint is located within the darker shaded/filled area of the highlighted polygon (including cases where the structure straddles the boundary).  
+
+      - CRITICAL RULE: DO NOT use a “bounding box” or generalized encompassing rectangle to evaluate the lot. You must strictly follow the irregular, jagged trace of the polygon’s solid outline, relying on the contrast between the dark interior and light exterior.  
+      - PARTIAL OVERLAP COUNTS AS INSIDE: If a structure straddles the boundary line (partially inside and partially outside the shaded area), it is considered inside the lot. Only structures that lie entirely outside the shaded area do not count.  
+      - If a structure is located inside a lighter, unshaded “notch”, “cut-out”, or “bay” of the polygon’s shape, it is OUTSIDE the lot.  
+      - Even if a structure is laterally surrounded by the parcel’s outer extremities, if it sits entirely on the lighter background rather than overlapping any of the darker shaded territory of the polygon, it does NOT count.
 
       Step 4: Output format.
       Return ONLY a raw valid JSON object.

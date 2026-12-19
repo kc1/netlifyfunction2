@@ -265,7 +265,7 @@ exports.handler = async (event, context) => {
   for (let i = 0; i < myRows.length; i++) {
     const row = myRows[i];
     let jsonRequest;
-    if (row.RoadURL.includes("https") && row.RoadAvailable == "") {
+    if (row.RoadURL.includes("https") && (row.RoadAvailable == "")||(row.RoadAvailable == "ERROR")) {
       type = "Road";
       resultColumn = "RoadAvailable";
       console.log("Road File: " + row.RoadURL);
@@ -300,7 +300,7 @@ exports.handler = async (event, context) => {
       requests.push(jsonRequest);
     } else {
       console.log("No File for object with ID: " + row.ID);
-      row.RoadAvailable = "No Road File";
+      row.RoadAvailable = "ERROR";
       myRows.push(row);
     }
   }
